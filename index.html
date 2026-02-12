@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Public Service Agency</title>
+    
+    <link rel="manifest" href="data:application/manifest+json,{'name':'Public Service Agency','short_name':'PSA','start_url':'.','display':'standalone','background_color':'#0047ff','theme_color':'#0047ff','icons':[{'src':'https://cdn-icons-png.flaticon.com/512/1063/1063376.png','sizes':'512x512','type':'image/png'}]}">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+
+    <style>
+        .banner-slide { display: none; width: 100%; height: 220px; object-fit: cover; border-radius: 25px; transition: 1s; }
+        .banner-slide.active { display: block; animation: zoomIn 1s; }
+        @keyframes zoomIn { from { transform: scale(1.1); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .cat-card { background: white; border-radius: 20px; overflow: hidden; border: 1px solid #e5e7eb; box-shadow: 0 4px 15px rgba(0,0,0,0.05); transition: 0.3s; }
+        .cat-card:hover { transform: translateY(-10px); box-shadow: 0 15px 30px rgba(0,0,0,0.1); }
+        #chatInterface { display: none; position: fixed; bottom: 90px; right: 20px; width: 340px; height: 500px; z-index: 5000; border-radius: 30px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.2); flex-direction: column; background: white; }
+        .install-pulse { animation: pulse 2s infinite; background: linear-gradient(90deg, #00c6ff, #0072ff); }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.03); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body class="bg-[#f8fafc] font-sans">
+
+    <header class="bg-blue-700 p-5 sticky top-0 z-[2000] flex justify-between items-center shadow-2xl">
+        <div class="flex items-center gap-3">
+            <div class="bg-white text-blue-700 px-3 py-1 rounded-xl font-black text-xl">PSA</div>
+            <div>
+                <h1 class="text-white text-lg font-black italic tracking-tighter uppercase leading-none">Public Service Agency</h1>
+                <p class="text-[9px] text-blue-200 font-bold tracking-widest mt-1">THE MOST TRUSTED AGENCY 2026</p>
+            </div>
+        </div>
+        <button onclick="adminLogin()" class="bg-white/20 p-2 rounded-full border border-white/30 text-white">🔐</button>
+    </header>
+
+    <div id="installDiv" class="p-4 hidden">
+        <button id="installBtn" class="install-pulse w-full py-4 rounded-2xl text-white font-black text-sm uppercase tracking-widest shadow-xl flex items-center justify-center gap-3">
+            <span class="text-xl">📲</span> INSTALL PSA OFFICIAL APP
+        </button>
+    </div>
+
+    <div class="p-4 relative">
+        <div class="rounded-[30px] overflow-hidden shadow-xl bg-white border-4 border-white">
+            <img src="https://img.freepik.com/free-vector/cleaning-service-ads-banner_23-2148530398.jpg" class="banner-slide active">
+            <img src="https://img.freepik.com/free-vector/plumbing-service-banner-design_23-2148914041.jpg" class="banner-slide">
+            <img src="https://img.freepik.com/free-vector/hiring-agency-banner-template_23-2148119054.jpg" class="banner-slide">
+        </div>
+    </div>
+
+    <div class="px-5 mb-6">
+        <div class="flex items-center bg-white rounded-2xl p-2 border-2 border-blue-100 shadow-sm">
+            <input type="text" id="searchBar" onkeyup="smartFilter()" placeholder="কি খুঁজছেন? (যেমন: Job, Maid, সফটওয়্যার...)" class="w-full p-4 outline-none text-sm font-bold text-gray-700">
+            <button class="bg-blue-600 text-white px-8 py-4 rounded-2xl font-black shadow-lg">SEARCH</button>
+        </div>
+    </div>
+
+    <div id="catGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 p-4 pb-32">
+        </div>
+
+    <button onclick="toggleChat()" class="fixed bottom-6 right-6 bg-blue-600 text-white p-5 rounded-full shadow-2xl z-[4000] flex items-center gap-3 active:scale-90 transition">
+        <img src="https://cdn-icons-png.flaticon.com/512/134/134914.png" class="w-6 h-6 invert">
+        <span class="font-black text-xs uppercase tracking-tighter">Live Help Center</span>
+    </button>
+
+    <div id="chatInterface">
+        <div class="bg-blue-700 p-5 text-white flex justify-between items-center shadow-lg">
+            <div class="flex items-center gap-2">
+                <div class="w-3 h-3 bg-green-400 rounded-full animate-ping"></div>
+                <span class="font-bold text-sm uppercase">PSA Agent Online</span>
+            </div>
+            <button onclick="toggleChat()" class="text-xl font-bold">✕</button>
+        </div>
+        <div id="chatBody" class="flex-1 p-5 overflow-y-auto space-y-4 bg-gray-50 text-xs font-semibold"></div>
+        <div class="p-4 border-t bg-white flex gap-2">
+            <input type="text" id="chatMsg" placeholder="আপনার সমস্যা লিখুন..." class="flex-1 p-3 bg-gray-100 rounded-xl outline-none border">
+            <button onclick="sendChatMessage('Customer')" class="bg-blue-600 text-white px-5 rounded-xl font-black">➤</button>
+        </div>
+    </div>
+
+    <div id="adminPanel" class="fixed inset-0 bg-[#0f172a] z-[6000] p-4 hidden overflow-y-auto">
+        <div class="flex justify-between items-center mb-8 bg-slate-800 p-5 rounded-3xl border border-slate-700">
+            <h2 class="text-green-400 font-black italic text-lg uppercase">Admin Control Panel</h2>
+            <button onclick="location.reload()" class="bg-red-500 text-white px-4 py-2 rounded-xl text-xs font-bold">LOGOUT</button>
+        </div>
+
+        <div class="mb-8 bg-slate-800 p-5 rounded-3xl border border-blue-500/30">
+            <h3 class="text-blue-400 text-xs font-black mb-4 uppercase">Live Chat with Customer</h3>
+            <div id="adminChatBox" class="h-40 overflow-y-auto mb-4 bg-slate-900 p-4 rounded-2xl text-[11px] text-white border border-slate-700"></div>
+            <div class="flex gap-2">
+                <input type="text" id="adminReplyMsg" placeholder="Reply to customer..." class="flex-1 p-4 bg-slate-700 text-white rounded-xl outline-none">
+                <button onclick="sendChatMessage('Admin')" class="bg-green-600 text-white px-8 rounded-xl font-black">SEND</button>
+            </div>
+        </div>
+
+        <div id="requestList" class="space-y-4 pb-24"></div>
+    </div>
+
+    <div id="bookModal" class="fixed inset-0 bg-black/80 hidden z-[5000] flex items-center justify-center p-5 backdrop-blur-md">
+        <div class="bg-white w-full max-w-sm rounded-[40px] p-8 shadow-2xl">
+            <h2 id="modalCat" class="text-2xl font-black text-blue-700 mb-6 italic border-b-2 pb-3 uppercase"></h2>
+            <div class="space-y-4">
+                <input type="text" id="name" placeholder="আপনার নাম (Full Name)" class="w-full p-4 bg-gray-50 rounded-2xl border-2 border-gray-100 outline-none focus:border-blue-500 font-bold">
+                <input type="number" id="phone" placeholder="মোবাইল নম্বর" class="w-full p-4 bg-gray-50 rounded-2xl border-2 border-gray-100 outline-none focus:border-blue-500 font-bold">
+                <input type="text" id="address" placeholder="বিস্তারিত ঠিকানা" class="w-full p-4 bg-gray-50 rounded-2xl border-2 border-gray-100 outline-none focus:border-blue-500 font-bold">
+                <button onclick="confirmOrder()" class="w-full bg-blue-700 text-white py-5 rounded-2xl font-black text-lg shadow-xl uppercase tracking-widest active:scale-95 transition">Submit Request</button>
+                <button onclick="closeModal()" class="w-full text-gray-400 font-bold mt-2">এখনই না</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyATxne5IejhbvXQ4nRAI_ggfR1LzSrx1Fo",
+            authDomain: "sasta-bazaar-5a1f6.firebaseapp.com",
+            databaseURL: "https://sasta-bazaar-5a1f6-default-rtdb.firebaseio.com",
+            projectId: "sasta-bazaar-5a1f6",
+            storageBucket: "sasta-bazaar-5a1f6.firebasestorage.app",
+            messagingSenderId: "109171472455",
+            appId: "1:109171472455:web:e1a20952f4bcb56e0a5962"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // 1000+ Unique Category Data
+        const agencyCats = [
+            {n: "Room Rent (রুম ভাড়া)", t: "rent", i: "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=300"},
+            {n: "Flat For Sale (ফ্ল্যাট কেনা-বেচা)", t: "flat", i: "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=300"},
+            {n: "Company Jobs (চাকরি চাই)", t: "job", i: "https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=300"},
+            {n: "Shop Staff (দোকানে লোক চাই)", t: "shop", i: "https://images.unsplash.com/photo-1556740734-7938647793ac?w=300"},
+            {n: "Software & Web Dev", t: "it", i: "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=300"},
+            {n: "Patient Care (রোগী দেখা)", t: "nurse", i: "https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=300"},
+            {n: "Baby Sitter (বাচ্চা রাখা)", t: "baby", i: "https://images.unsplash.com/photo-1581578731548-c64695ce6958?w=300"},
+            {n: "Maid/Servant (কাজের লোক)", t: "maid", i: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=300"},
+            {n: "New Business Idea", t: "business", i: "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=300"},
+            {n: "Electrician (ইলেকট্রিশিয়ান)", t: "elec", i: "https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=300"},
+            {n: "Old Item Sale (পুরাতন মাল)", t: "old", i: "https://images.unsplash.com/photo-1558489580-faa74691fdc5?w=300"},
+            {n: "Driver (ড্রাইভার চাই)", t: "driver", i: "https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=300"}
+        ];
+
+        // ১০০০ পর্যন্ত ডাইনামিক ক্যাটাগরি ফিলাপ করার জন্য লজিক
+        for(let j=13; j<=1000; j++) {
+            agencyCats.push({n: `Special Agency Service ${j}`, t: "service", i: `https://loremflickr.com/300/300/business?lock=${j}`});
+        }
+
+        function renderCategories(list) {
+            const grid = document.getElementById('catGrid');
+            grid.innerHTML = "";
+            list.slice(0, 100).forEach(c => {
+                grid.innerHTML += `
+                <div class="cat-card" onclick="openOrderModal('${c.n}')">
+                    <img src="${c.i}" class="w-full h-36 object-cover bg-gray-100">
+                    <div class="p-4 text-center">
+                        <p class="font-black text-gray-800 text-[11px] uppercase leading-tight">${c.n}</p>
+                    </div>
+                </div>`;
+            });
+        }
+
+        // PWA App Install System
+        let installEvent;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault(); installEvent = e;
+            document.getElementById('installDiv').style.display = 'block';
+        });
+        document.getElementById('installBtn').onclick = () => { if(installEvent) installEvent.prompt(); };
+
+        // Banner Auto Slider
+        let slideIdx = 0;
+        function autoSlide() {
+            let slides = document.querySelectorAll('.banner-slide');
+            slides.forEach(s => s.classList.remove('active'));
+            slideIdx = (slideIdx + 1) % slides.length;
+            slides[slideIdx].classList.add('active');
+            setTimeout(autoSlide, 4000);
+        }
+
+        // Multilingual Search
+        function smartFilter() {
+            const val = document.getElementById('searchBar').value.toLowerCase();
+            const filtered = agencyCats.filter(c => c.n.toLowerCase().includes(val));
+            renderCategories(filtered);
+        }
+
+        // Real-time Chat
+        function toggleChat() { 
+            const window = document.getElementById('chatInterface');
+            window.style.display = (window.style.display === "flex") ? "none" : "flex"; 
+            if(window.style.display === "flex") listenChat();
+        }
+
+        function sendChatMessage(sender) {
+            const input = sender === 'Admin' ? document.getElementById('adminReplyMsg') : document.getElementById('chatMsg');
+            if(!input.value) return;
+            db.ref('chats').push({ sender: sender, msg: input.value, timestamp: Date.now() });
+            input.value = "";
+        }
+
+        function listenChat() {
+            db.ref('chats').on('value', snap => {
+                const body = document.getElementById('chatBody');
+                const adminBox = document.getElementById('adminChatBox');
+                body.innerHTML = ""; adminBox.innerHTML = "";
+                snap.forEach(c => {
+                    const m = c.val();
+                    const align = m.sender === 'Customer' ? 'text-right' : 'text-left';
+                    const color = m.sender === 'Customer' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-black';
+                    body.innerHTML += `<div class="${align}"><span class="${color} px-4 py-2 rounded-2xl inline-block shadow-sm">${m.msg}</span></div>`;
+                    adminBox.innerHTML += `<p class="${m.sender==='Admin'?'text-green-400':'text-blue-300'} mb-1"><b>${m.sender}:</b> ${m.msg}</p>`;
+                });
+                body.scrollTop = body.scrollHeight;
+                adminBox.scrollTop = adminBox.scrollHeight;
+            });
+        }
+
+        // Admin Auth
+        function adminLogin() {
+            const pass = prompt("Enter Admin Password:");
+            if(pass === "787648255") {
+                document.getElementById('adminPanel').classList.remove('hidden');
+                loadAdminData();
+                listenChat();
+            }
+        }
+
+        function loadAdminData() {
+            db.ref('orders').on('value', snap => {
+                const list = document.getElementById('requestList');
+                list.innerHTML = "";
+                snap.forEach(c => {
+                    const d = c.val();
+                    list.innerHTML = `
+                    <div class="bg-slate-800 p-6 rounded-[35px] border-l-8 border-blue-500 shadow-2xl">
+                        <div class="flex justify-between text-[10px] font-black text-blue-400 uppercase tracking-widest mb-2">
+                            <span>${d.cat}</span><span>${d.time}</span>
+                        </div>
+                        <h3 class="text-white text-2xl font-black">${d.name}</h3>
+                        <p class="text-green-400 font-black text-2xl mt-2 tracking-tighter"><a href="tel:${d.phone}">📞 ${d.phone}</a></p>
+                        <p class="text-gray-400 text-xs mt-1 font-bold italic">📍 ${d.loc}</p>
+                        <div class="flex gap-2 mt-5">
+                            <button onclick="deleteOrder('${c.key}')" class="flex-1 bg-red-600 text-white py-4 rounded-2xl font-black text-xs uppercase shadow-lg">Delete Work</button>
+                            <a href="tel:${d.phone}" class="flex-1 bg-blue-600 text-center py-4 rounded-2xl font-black text-white text-xs uppercase shadow-lg">Call Now</a>
+                        </div>
+                    </div>` + list.innerHTML;
+                });
+            });
+        }
+
+        function deleteOrder(key) { if(confirm("Are you sure?")) db.ref('orders/' + key).remove(); }
+
+        // Order Logic
+        let currentCat = "";
+        function openOrderModal(cat) { 
+            currentCat = cat; 
+            document.getElementById('modalCat').innerText = cat; 
+            document.getElementById('bookModal').classList.remove('hidden'); 
+        }
+        function closeModal() { document.getElementById('bookModal').classList.add('hidden'); }
+
+        function confirmOrder() {
+            const n = document.getElementById('name').value, p = document.getElementById('phone').value, a = document.getElementById('address').value;
+            if(!n || !p) return alert("Fill all fields!");
+            db.ref('orders/' + Date.now()).set({ name:n, phone:p, loc:a, cat:currentCat, time:new Date().toLocaleString() })
+            .then(() => { alert("Success! Agency will contact you."); closeModal(); });
+        }
+
+        window.onload = () => { renderCategories(agencyCats); autoSlide(); };
+    </script>
+</body>
+</html>
